@@ -26,7 +26,7 @@ Fixed:
 
 Changed:
 
-* Requires Python 3.9 or newer (tested on 3.9 to 3.14). Older Pythons keep
+* Requires Python 3.10 or newer (tested on 3.10 to 3.14). Older Pythons keep
   getting 0.0.8 from pip.
 * Scrapy can be installed with ``pip install scraper-helper[scrapy]``.
 * Packaging moved to ``pyproject.toml``; CI moved to GitHub Actions only, and
