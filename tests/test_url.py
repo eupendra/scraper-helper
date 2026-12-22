@@ -77,3 +77,49 @@ def test_get_root_address_none():
     param = None
     with pytest.raises(ValueError):
         get_root_address(param)
+
+
+def test_change_param_keeps_blank_and_fragment():
+    url = "http://a.com/?x=&y=1#top"
+    assert change_param(url, "y", "2") == "http://a.com/?x=&y=2#top"
+
+
+def test_change_param_keeps_repeated_other_params():
+    assert change_param("http://a.com/?id=1&id=2", "p", "3") == "http://a.com/?id=1&id=2&p=3"
+
+
+def test_change_param_repeated_target_set_once():
+    assert change_param("http://a.com/?p=1&q=x&p=2", "p", "3") == "http://a.com/?p=3&q=x"
+
+
+def test_change_param_adds_missing_param_to_query():
+    assert change_param("http://a.com/?q=x", "p", "3") == "http://a.com/?q=x&p=3"
+
+
+def test_change_param_create_new_with_fragment_and_https():
+    url = "http://a.com/page#top"
+    assert change_param(url, "p", "1", create_new=True, upgrade_https=True) == "https://a.com/page?p=1#top"
+
+
+def test_change_param_upgrade_https_only_scheme():
+    url = "http://a.com/?next=http://b.com"
+    assert change_param(url, "p", "1", upgrade_https=True).startswith("https://a.com/?next=http%3A%2F%2Fb.com")
+
+
+def test_hash_route_query_still_works():
+    url = "http://a.com/#/route?x=1"
+    assert get_query_str_val(url, "x") == "1"
+    assert change_param(url, "x", "9") == "http://a.com/#/route?x=9"
+
+
+def test_change_param_upgrade_https_without_query():
+    assert change_param("http://a.com/", "p", "1", upgrade_https=True) == "https://a.com/"
+
+
+def test_get_query_str_val_ignores_fragment():
+    assert get_query_str_val("http://a.com/?p=1#frag", "p") == "1"
+
+
+def test_get_query_str_val_missing():
+    assert get_query_str_val("http://a.com/", "p") is None
+    assert get_query_str_val("http://a.com/?p=", "p") is None
