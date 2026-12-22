@@ -1,102 +1,126 @@
 import re
 
+CHROME_VERSION = '160'
+FIREFOX_VERSION = '162.0'
+
 
 def get_clean_currency(param, keep_comma=False, keep_period=True):
-    if not keep_comma and keep_period:
-        pattren = r'[\d.]*'
-    elif keep_comma and not keep_period:
-        pattren = r'[\d,]*'
-    else:
-        pattren = r'[\d,.]*'
+    """Return the first number in a currency string, without the symbol.
 
-    result = re.search(pattren, param)
-    if result:
-        return result.group(0)
-    else:
+    Args:
+        param: String such as ``'$1,234.50'``.
+        keep_comma: Keep thousands separators. Defaults to False.
+        keep_period: Keep the decimal part. If False, only the whole number is returned.
+
+    Returns:
+        The number as a string, or ``None`` if there are no digits.
+
+    >>> get_clean_currency('$1,234.50')
+    '1234.50'
+    """
+    result = re.search(r'\d[\d,]*(?:\.\d+)?', param or '')
+    if not result:
         return None
+    number = result.group(0).rstrip(',')
+    if not keep_period:
+        number = number.partition('.')[0]
+    if not keep_comma:
+        number = number.replace(',', '')
+    return number
 
 
 def cleanup(s):
-    """ Takes a string and cleans it by removing newline, tab and whitespace.
-    @param s: Any string
-    @return: Cleaned up string
+    """Collapse all whitespace (newlines, tabs, non-breaking spaces) to single spaces and trim.
+
+    Args:
+        s: Any string.
+
+    Returns:
+        Cleaned string, or ``None`` for an empty input.
+
+    >>> cleanup('  this\\r\\nis\\t a \\xa0 test ')
+    'this is a test'
     """
-    if s:
-        r = re.sub('(\r\n)(\t)', ' ', s).strip()
-        r = ' '.join([x for x in r.split()])
-        if r:
-            r = r.replace('\xa0', ' ')  # &nbsp to space
-        return r
-    else:
+    if not s:
         return None
+    return ' '.join(s.split())
 
 
 def get_headers(s: str, sep: str = ': ', strip_cookie: bool = True, strip_cl: bool = True,
-                strip_headers: list = []) -> dict:
-    """get_headers will be deprecated. Use get_dict instead
-    """
+                strip_headers=()) -> dict:
+    """Same as :func:`get_dict`, which should be used instead."""
     return get_dict(s, sep, strip_cookie, strip_cl, strip_headers)
 
 
-def get_dict(s, sep=': ', strip_cookie=True, strip_cl=True, strip_headers: list = []) -> dict:
-    """Takes headers copied from dev tools and converts to string. Note that this consider each line
-    as new dictionary key. Thus pass input as string in triple quotes.
-    Example Input:
-    '''
-    accept: */*
-    accept-encoding: gzip, deflate, br
-    '''
-    Example Output:
-    {'accept': '*/*',
-    'accept-encoding': 'gzip, deflate, br'}
-    @param s: Input string in triple quotes
-    @param sep: The separator for key and value. Defaults to :
-    @param strip_cookie: Remove cookies. Defaults to True
-    @param strip_cl: Remove content-length: Defaults to True
-    @param strip_headers: Optional list of keys that needs to be excluded
-    @return: dictionary
-    @rtype: dict
+def get_dict(s, sep=': ', strip_cookie=True, strip_cl=True, strip_headers=()) -> dict:
+    """Convert headers copied from browser dev tools into a dictionary.
+
+    Each line is one ``key: value`` pair. The value is everything after the first
+    separator, so values that contain ``': '`` stay whole. Lines without the
+    separator and HTTP/2 pseudo-headers such as ``:authority`` are skipped.
+
+    Args:
+        s: Headers, one per line, usually in triple quotes.
+        sep: Separator between key and value. Defaults to ``': '``.
+        strip_cookie: Leave out the ``cookie`` header. Defaults to True.
+        strip_cl: Leave out ``content-length``. Defaults to True.
+        strip_headers: Other keys to leave out.
+
+    Returns:
+        Dictionary of headers.
+
+    >>> get_dict('''
+    ...     accept: */*
+    ...     referer: https://example.com/a: b
+    ... ''')
+    {'accept': '*/*', 'referer': 'https://example.com/a: b'}
     """
-    d = dict()
+    d = {}
     for kv in s.split('\n'):
         kv = kv.strip()
-        if kv and sep in kv:
-            v = ''
-            k = kv.split(sep)[0]
-            if len(kv.split(sep)) == 1:
-                v = ''
-            else:
-                v = kv.split(sep)[1]
-            if k[:1] == ":":
-                continue
-            if strip_cookie and k.lower() == 'cookie':
-                continue
-            if strip_cl and k.lower() == 'content-length':
-                continue
-            if k in strip_headers:
-                continue
-            d[k] = v
+        if kv.startswith(':'):
+            continue
+        k, found, v = kv.partition(sep)
+        if not found:
+            continue
+        k, v = k.strip(), v.strip()
+        if strip_cookie and k.lower() == 'cookie':
+            continue
+        if strip_cl and k.lower() == 'content-length':
+            continue
+        if k in strip_headers:
+            continue
+        d[k] = v
     return d
 
 
 def headers(browser="chrome"):
-    header_dictionary = {'accept': '*/*',
-                         'accept-encoding': 'gzip, deflate, br',
-                         'accept-language': 'en-US,en;q=0.9',
-                         'cache-control': 'no-cache',
-                         'pragma': 'no-cache',
-                         'referer': 'https://www.google.com/',
-                         'sec-ch-ua': '"Chromium";v="88", "Google Chrome";v="88", ";Not A Brand";v="99"',
-                         'sec-ch-ua-mobile': '?0',
-                         'sec-fetch-dest': 'empty',
-                         'sec-fetch-mode': 'cors',
-                         'sec-fetch-site': 'same-origin',
-                         'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.182 Safari/537.36'}
+    """Return typical request headers of a current desktop browser.
 
-    if browser.lower() == "chrome":
-        return header_dictionary
-    elif browser.lower() == "firefox":
-        header_dictionary['user-agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:85.0) Gecko/20100101 Firefox/85.0'
-        return header_dictionary
-    else:
-        return header_dictionary
+    Args:
+        browser: ``'chrome'`` (default) or ``'firefox'``. Anything else gives Chrome.
+
+    Returns:
+        A new dictionary of headers on each call.
+    """
+    header_dictionary = {
+        'accept': '*/*',
+        'accept-encoding': 'gzip, deflate, br',
+        'accept-language': 'en-US,en;q=0.9',
+        'cache-control': 'no-cache',
+        'pragma': 'no-cache',
+        'referer': 'https://www.google.com/',
+        'sec-ch-ua': f'"Chromium";v="{CHROME_VERSION}", "Google Chrome";v="{CHROME_VERSION}", "Not.A/Brand";v="99"',
+        'sec-ch-ua-mobile': '?0',
+        'sec-ch-ua-platform': '"Windows"',
+        'sec-fetch-dest': 'empty',
+        'sec-fetch-mode': 'cors',
+        'sec-fetch-site': 'same-origin',
+        'user-agent': f'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
+                      f'Chrome/{CHROME_VERSION}.0.0.0 Safari/537.36',
+    }
+    if browser.lower() == "firefox":
+        # ponytail: real Firefox sends no sec-ch-ua headers; kept so the keys stay the same as in 0.0.x
+        header_dictionary['user-agent'] = (f'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:{FIREFOX_VERSION}) '
+                                           f'Gecko/20100101 Firefox/{FIREFOX_VERSION}')
+    return header_dictionary

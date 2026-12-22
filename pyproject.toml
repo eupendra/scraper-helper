@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scraper-helper"
+dynamic = ["version"]
+description = "Helper functions for web scraping"
+readme = "README.rst"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "Upendra Singhai", email = "upendra@coderecode.com" }]
+requires-python = ">=3.9"
+dependencies = []
+keywords = ["scraping", "web scraping", "scrapy", "headers", "url", "address"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Utilities",
+]
+
+[project.optional-dependencies]
+scrapy = ["scrapy"]
+
+[project.urls]
+Homepage = "https://github.com/eupendra/scraper-helper"
+Documentation = "https://scraper-helper.readthedocs.io/"
+Changelog = "https://scraper-helper.readthedocs.io/en/latest/changelog.html"
+"Issue Tracker" = "https://github.com/eupendra/scraper-helper/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "scraper_helper.__version__" }
+
+[tool.pytest.ini_options]
+addopts = ["-ra", "--strict-markers", "--doctest-modules", "--doctest-glob=*.rst", "--tb=short"]
+testpaths = ["tests", "src", "docs/usage.rst"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["docs/conf.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["UP031", "UP032"]
+
+[tool.ruff.lint.isort]
+force-single-line = true
+known-first-party = ["scraper_helper"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]  # real header strings copied from dev tools

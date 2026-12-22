@@ -72,3 +72,6 @@ docs/_build
 
 # Mypy Cache
 .mypy_cache/
+
+# Sphinx
+docs/_build

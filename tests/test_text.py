@@ -1,4 +1,7 @@
+import pytest
+
 from scraper_helper.text import cleanup
+from scraper_helper.text import get_clean_currency
 from scraper_helper.text import get_dict
 from scraper_helper.text import get_headers
 from scraper_helper.text import headers
@@ -166,54 +169,57 @@ def test_get_dict_ignore_content_length():
 
 
 def test_header_chrome():
-    expected_dictionary = {'accept': '*/*',
-                           'accept-encoding': 'gzip, deflate, br',
-                           'accept-language': 'en-US,en;q=0.9',
-                           'cache-control': 'no-cache',
-                           'pragma': 'no-cache',
-                           'referer': 'https://www.google.com/',
-                           'sec-ch-ua': '"Chromium";v="88", "Google Chrome";v="88", ";Not A Brand";v="99"',
-                           'sec-ch-ua-mobile': '?0',
-                           'sec-fetch-dest': 'empty',
-                           'sec-fetch-mode': 'cors',
-                           'sec-fetch-site': 'same-origin',
-                           'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.182 Safari/537.36'
-                           }
-
-    assert headers("chrome") == expected_dictionary
+    h = headers("chrome")
+    assert 'Chrome/160.0.0.0' in h['user-agent']
+    assert h['sec-ch-ua'].startswith('"Chromium";v="160"')
+    assert h['referer'] == 'https://www.google.com/'
 
 
 def test_header_firefox():
-    expected_dictionary = {'accept': '*/*',
-                           'accept-encoding': 'gzip, deflate, br',
-                           'accept-language': 'en-US,en;q=0.9',
-                           'cache-control': 'no-cache',
-                           'pragma': 'no-cache',
-                           'referer': 'https://www.google.com/',
-                           'sec-ch-ua': '"Chromium";v="88", "Google Chrome";v="88", ";Not A Brand";v="99"',
-                           'sec-ch-ua-mobile': '?0',
-                           'sec-fetch-dest': 'empty',
-                           'sec-fetch-mode': 'cors',
-                           'sec-fetch-site': 'same-origin',
-                           'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:85.0) Gecko/20100101 Firefox/85.0'
-                           }
-
-    assert headers("firefox") == expected_dictionary
+    h = headers("firefox")
+    assert h['user-agent'].endswith('Firefox/162.0')
+    assert h.keys() == headers("chrome").keys()
 
 
 def test_header_others():
-    expected_dictionary = {'accept': '*/*',
-                           'accept-encoding': 'gzip, deflate, br',
-                           'accept-language': 'en-US,en;q=0.9',
-                           'cache-control': 'no-cache',
-                           'pragma': 'no-cache',
-                           'referer': 'https://www.google.com/',
-                           'sec-ch-ua': '"Chromium";v="88", "Google Chrome";v="88", ";Not A Brand";v="99"',
-                           'sec-ch-ua-mobile': '?0',
-                           'sec-fetch-dest': 'empty',
-                           'sec-fetch-mode': 'cors',
-                           'sec-fetch-site': 'same-origin',
-                           'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.182 Safari/537.36'
-                           }
+    assert headers("testing") == headers("chrome")
 
-    assert headers("testing") == expected_dictionary
+
+def test_headers_returns_new_dict():
+    headers()['accept'] = 'changed'
+    assert headers()['accept'] == '*/*'
+
+
+def test_get_dict_value_with_separator():
+    assert get_dict("referer: https://x.com/a: b") == {'referer': 'https://x.com/a: b'}
+
+
+def test_get_dict_ignores_lines_without_separator():
+    assert get_dict("https://x.com/a\n12:30:45\nfoo:bar\naccept: */*") == {'accept': '*/*'}
+
+
+def test_get_dict_custom_sep_keeps_empty_value():
+    assert get_dict("a=\nb=2", sep='=') == {'a': '', 'b': '2'}
+
+
+def test_get_dict_keep_cookie():
+    assert get_dict("cookie: a=1", strip_cookie=False) == {'cookie': 'a=1'}
+
+
+def test_cleanup_whitespace():
+    assert cleanup("a\tb\xa0c\r\n d") == "a b c d"
+    assert cleanup("   ") == ""
+
+
+@pytest.mark.parametrize("param, kwargs, expected", [
+    ("$1,234.50", {}, "1234.50"),
+    ("$1,234.50", {"keep_comma": True}, "1,234.50"),
+    ("$1,234.50", {"keep_period": False}, "1234"),
+    ("$1,234.50", {"keep_comma": True, "keep_period": False}, "1,234"),
+    ("Price: 99.", {}, "99"),
+    ("12.5 USD", {}, "12.5"),
+    ("free", {}, None),
+    (None, {}, None),
+])
+def test_get_clean_currency(param, kwargs, expected):
+    assert get_clean_currency(param, **kwargs) == expected
